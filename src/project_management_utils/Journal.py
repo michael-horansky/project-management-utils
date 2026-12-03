@@ -1329,6 +1329,12 @@ class Journal():
             self.write("Anwered '" + color.fg_highlight('red', 'no', False) + "'.", plain_msg = "Anwered 'no'.", record_to_journal = False, highlight_roll_start = True)
             return False
 
+    def ask_which(self, options):
+        # options is a tuple/list of strings or objects convertible to strings.
+        # The first (index 0) option is always the default option.
+        # This method returns the index of the selected option.
+        self.error("ask_which not implemented!", err = NotImplementedError)
+
     # -------------- Agent tag management -------------------
 
     def register_agent_tag(self, ID, tag):

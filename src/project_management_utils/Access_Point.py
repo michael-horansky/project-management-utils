@@ -5,6 +5,8 @@ import sys
 
 from .Correspondent import Correspondent
 
+from .Journal import journal
+
 class Access_Point():
 
     AP_Correspondent = Correspondent({"ID" : "AP", "label" : "Access Point", "color" : "red"})
@@ -44,9 +46,11 @@ class Access_Point():
         # Certain reserved args may result in raising exceptions or otherwise disrupting the flow of the program.
         if arg in ["man", "help"]:
             self.man()
+            journal.close_journal()
             quit()
         if arg in ["reserved"]:
             self.print_reserved_args()
+            journal.close_journal()
             quit()
 
     def process_cmd_args(self):
