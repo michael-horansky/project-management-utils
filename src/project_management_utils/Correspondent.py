@@ -86,6 +86,10 @@ class Correspondent:
         if journal is not None:
             journal.print_table(table_name, column_names, row_names, list_of_rows, subtable_borders = subtable_borders, w = w, align = align, hline = hline, header_separation = header_separation, v = v, agent = self.agent_ID)
 
+    def print_header(self, msg, c = ('green', True), v = -1):
+        if journal is not None:
+            journal.print_header(msg = msg, c = c, v = v, agent = self.agent_ID)
+
     def print_dinkus(self, w = None, v = -1):
         if journal is not None:
             journal.print_dinkus(w = w, v = v, agent = self.agent_ID)
