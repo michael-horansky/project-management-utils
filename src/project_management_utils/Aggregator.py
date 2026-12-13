@@ -527,11 +527,6 @@ class Aggregator_View():
                 output[param]["e"].append(dp[param][1])
             output["TOTAL_WEIGHT"].append(dp["TOTAL_WEIGHT"])
 
-        for param in p:
-            output[param]["v"] = np.asarray(output[param]["v"])
-            output[param]["e"] = np.asarray(output[param]["e"])
-        output["TOTAL_WEIGHT"] = np.asarray(output["TOTAL_WEIGHT"])
-
         if sortby is not None:
             if sortby not in p:
                 self.agg.log.error("Sorting parameter must be present in requested parameters.")
@@ -540,6 +535,11 @@ class Aggregator_View():
                 for a in ("v", "e"):
                     output[param][a] = [output[param][a][i] for i in order]
             output["TOTAL_WEIGHT"] = [output["TOTAL_WEIGHT"][i] for i in order]
+
+        for param in p:
+            output[param]["v"] = np.asarray(output[param]["v"])
+            output[param]["e"] = np.asarray(output[param]["e"])
+        output["TOTAL_WEIGHT"] = np.asarray(output["TOTAL_WEIGHT"])
 
         return output
 
