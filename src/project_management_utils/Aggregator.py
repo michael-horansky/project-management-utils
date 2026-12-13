@@ -496,13 +496,16 @@ class Aggregator_View():
 
     # -------------------------- Extracting the data --------------------------
 
-    def get_data(self, p):
+    def get_data(self, p, sortby = None):
         # p is a list of parameters we want to keep.
         # We forget all other parameters. Redundancy remains untreated to allow
         # for greater control by the user.
         # The output is a dictionary where each member of p corresponds to a
         # a dict of numpy arrays of values and error values of this member,
         # with matching order between separate members of p.
+        #
+        # If sortby is provided as a name of a parameter, the data is sorted by
+        # the value of that parameter
 
         if len(p) != len(set(p)):
             self.agg.log.error("Duplicate parameters requested.")
@@ -528,6 +531,15 @@ class Aggregator_View():
             output[param]["v"] = np.asarray(output[param]["v"])
             output[param]["e"] = np.asarray(output[param]["e"])
         output["TOTAL_WEIGHT"] = np.asarray(output["TOTAL_WEIGHT"])
+
+        if sortby is not None:
+            if sortby not in p:
+                self.agg.log.error("Sorting parameter must be present in requested parameters.")
+            order = sorted(range(len(output[sortby]["v"])), key=output[sortby]["v"].__getitem__)
+            for param in p:
+                for a in ("v", "e"):
+                    output[param][a] = [output[param][a][i] for i in order]
+            output["TOTAL_WEIGHT"] = [output["TOTAL_WEIGHT"][i] for i in order]
 
         return output
 

@@ -392,6 +392,7 @@ class Disk_Jockey():
             loaded_root_metadata = json.load(metadatum_file)
 
         self.log.write("Loaded root metadata.", 5)
+        self.did_load_from_disk = True
 
 
         # We add data nodes which are not committed yet but exist on disk
@@ -408,7 +409,8 @@ class Disk_Jockey():
         # names, only loads data from those data groups.
 
         # We find all available data nodes
-        self.load_root_metadata()
+        if (not self.did_load_from_disk):
+            self.load_root_metadata()
 
         if data_groups is None:
             self.log.write("Loading all data from disk.", 3)
