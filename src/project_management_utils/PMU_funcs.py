@@ -204,6 +204,11 @@ def wrap_and_align(obj, w, h, c = ' ', align = None, min_w = None, hyphenate = N
         lines[i] = st(lines[i], w, c, std_align[0])
     return lines
 
+# ----------------------- List sorting and manipulation -----------------------
+
+def sort_order(l, reverse = False):
+    # Returns a list of integers 0 ... len(l) - 1 which sorts l
+    return sorted(range(len(l)), key = l.__getitem__, reverse = reverse)
 
 # --------------------- Time string formatting functions ----------------------
 

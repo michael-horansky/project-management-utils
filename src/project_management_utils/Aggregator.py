@@ -14,6 +14,9 @@ from .Correspondent import Correspondent
 from . import PMU_funcs
 
 import numpy as np
+import scipy as sp
+
+import functools
 
 str_list_delim = "', '"
 
@@ -173,6 +176,73 @@ class Aggregator_View():
 
         Aggregator.Aggregator_Correspondent.exit()
 
+    # ---------------------- Aggregation static methods -----------------------
+
+    @staticmethod
+    def f_group_average(p_avg, weights):
+        # If we passed a single datapoint, we reiterate it
+        vals, errs = p_avg
+        if len(vals) == 1:
+            return (vals[0], errs[0])
+        # For simplicity, we now ignore errs, as we assume they are artifacts of the distribution from which vals are sampled.
+        avg_val = np.average(vals, weights = weights)
+        err = np.sqrt(np.average((np.asarray(vals)-avg_val)**2, weights = weights)) # manual calc to keep track of weights
+        return (avg_val, err)
+
+    @staticmethod
+    def f_group_trend(p_res, p_pop, weights, pop_trans):
+        # If we passed a single datapoint, we reiterate it
+        unsorted_res_vals, unsorted_res_errs = p_res
+        unsorted_N, _ = p_pop
+
+        # We sort the values by increasing population
+        order = PMU_funcs.sort_order(unsorted_N)
+        res_v = np.array([unsorted_res_vals[i] for i in order])
+        res_e = np.array([unsorted_res_errs[i] for i in order])
+        N = np.array([unsorted_N[i] for i in order])
+        trans_N = pop_trans(N)
+
+        res = sp.stats.linregress(trans_N, res_v)
+
+        return (res.intercept, res.intercept_stderr)
+
+
+    @staticmethod
+    def f_group_trend_optimal_trim(p_res, p_pop, weights, pop_trans, min_pop):
+        # If we passed a single datapoint, we reiterate it
+        unsorted_res_vals, unsorted_res_errs = p_res
+        unsorted_N, _ = p_pop
+
+        # We sort the values by increasing population
+        order = PMU_funcs.sort_order(unsorted_N)
+        res_v = np.array([unsorted_res_vals[i] for i in order])
+        res_e = np.array([unsorted_res_errs[i] for i in order])
+        N = np.array([unsorted_N[i] for i in order])
+        trans_N = pop_trans(N)
+
+        i_cutoff = 0
+        while (i_cutoff < len(N) and N[i_cutoff] < min_pop):
+            i_cutoff += 1
+        if i_cutoff == len(N):
+            raise Exception(f"Population values never reached provided minimal population size {min_pop}")
+
+        min_dtpts = 2 # at least two datapoints on which we fit
+
+        res_ext_space = np.zeros(len(N) - i_cutoff - min_dtpts)
+        res_ext_err_space = np.zeros(len(N) - i_cutoff - min_dtpts)
+
+        for trim_i in range(i_cutoff, len(N_cutoff_space) - min_dtpts):
+            res = sp.stats.linregress(trans_N[trim_i:], res_v[trim_i:])
+            res_ext_space[trim_i - i_cutoff] = res.intercept
+            res_ext_err_space[trim_i - i_cutoff] = res.intercept_stderr
+
+        print(f"\n\n{res_ext_space}\n{res_ext_err_space}\n{N[i_cutoff:]}")
+
+        final_guess_index = np.argmin(res_ext_err_space)
+        final_guess = res_ext_space[final_guess_index]
+        final_guess_err = res_ext_err_space[final_guess_index]
+
+        return (final_guess, final_guess_err)
 
     # -------------------------- aggregation methods --------------------------
 
@@ -189,24 +259,39 @@ class Aggregator_View():
         for dp in self.data:
             del dp[p]
 
-    def group_and_aggregate(self, p, redundant_p, f_group):
-        # Groups by all params in redundant_p (can be a single param or a list). Applies f_group to the values of p for each group.
-        # f_group is a function which takes three arguments in the form of three lists of equal length:
-        #   -vals: values of parameter p within each group
-        #   -errs: errors on those values
+    def group_and_aggregate(self, p, redundant_p, f_group, res_label = None):
+        # Groups by all params in redundant_p (can be a single param or a
+        # list). Applies f_group to the values of p for each group.
+        #
+        # p is a list of length N; it is an ordered list of parameters which
+        # are arguments to the aggregation function.
+        #
+        # f_group is a function which takes N + 1 arguments the following form:
+        #   -N two-element tuples of the form (values, errors) corresponding to
+        #    the argument parameters
         #   -weights: weight of each datapoint in the group
         #
-        # All datapoints for which p or any parameter in redundant_p are
+        # All datapoints for which any parameter in p or redundant_p are
         # uninitialised are ignored.
 
+        if not isinstance(p, list):
+            p = [p]
         if not isinstance(redundant_p, list):
             redundant_p = [redundant_p]
 
-        if p not in self.free_params:
-            self.agg.log.error(f"Unknown aggregation parameter: '{p}'.")
+        if not p:
+            self.agg.log.error("At least one aggregation parameter is required.")
 
-        if p in redundant_p:
-            self.agg.log.error(f"Cannot average over redundant parameter '{p}' (redundant params: '{str_list_delim.join(redundant_p)}').")
+        for param in p:
+            if param not in self.free_params:
+                self.agg.log.error(f"Unknown aggregation parameter: '{param}'.")
+
+
+        if len(p) != len(set(p)):
+            self.agg.log.error("Duplicate aggregation parameters.")
+
+        if len(set(p).intersection(set(redundant_p))) > 0:
+            self.agg.log.error(f"Some parameters are listed as both aggregation params and redundant params (intersection: '{str_list_delim.join(set(p).intersection(set(redundant_p)))}').")
 
         for r_p in redundant_p:
             if r_p not in self.free_params:
@@ -215,15 +300,26 @@ class Aggregator_View():
         if len(redundant_p) != len(set(redundant_p)):
             self.agg.log.error("Duplicate redundant parameters.")
 
-        for r_p in redundant_p:
-            self.free_params.remove(r_p)
+        if res_label is None:
+            # We label the result by the first element of p
+            res_label = p[0]
 
-        aggregation_tags = self.free_params.copy()
-        aggregation_tags.remove(p)
+        # New free params and aggregation tags
+
+        aggregation_tags = [
+            fp for fp in self.free_params
+            if fp not in redundant_p and fp not in p
+        ]
+
+        if res_label in aggregation_tags:
+            self.agg.log.error("Aggregation result label already registered as a non-aggregation, non-redundant parameter.")
+
+        new_free_params = aggregation_tags.copy()
+        new_free_params.append(res_label)
 
         aggregation_tree = {}
         for dp in self.data:
-            if dp[p] is None:
+            if any(dp[param] is None for param in p):
                 # This datapoint is uninitialised
                 continue
             if any(dp[r_p] is None for r_p in redundant_p):
@@ -236,17 +332,24 @@ class Aggregator_View():
                     cur_branch[dp[fp]] = {}
                 cur_branch = cur_branch[dp[fp]]
 
-            if p not in cur_branch:
+            # each leaf value is "TOTAL_WEIGHT" : [[param 1 vals, param 1 errs], ...], total weights]
+
+            if "TOTAL_WEIGHT" not in cur_branch:
                 # uninitialised leaf
-                cur_branch[p] = [[], [], []]
-            # each leaf value is [values of p, errors on p, total weights]
-            cur_branch[p][0].append(dp[p][0])
-            cur_branch[p][1].append(dp[p][1])
-            cur_branch[p][2].append(dp["TOTAL_WEIGHT"])
+                cur_branch["TOTAL_WEIGHT"] = []
+                for i in range(len(p)):
+                    cur_branch["TOTAL_WEIGHT"].append(([], []))
+                cur_branch["TOTAL_WEIGHT"].append([])
+
+            for i in range(len(p)):
+                cur_branch["TOTAL_WEIGHT"][i][0].append(dp[p[i]][0])
+                cur_branch["TOTAL_WEIGHT"][i][1].append(dp[p[i]][1])
+            cur_branch["TOTAL_WEIGHT"][len(p)].append(dp["TOTAL_WEIGHT"])
 
         # Empty aggregation tree means no groups were initiated
         if not aggregation_tree:
             self.data = []
+            self.free_params = new_free_params
             return
 
         # Now we unwrap the aggregation tree
@@ -255,30 +358,32 @@ class Aggregator_View():
                 cur_dp = {}
             if len(cur_dp) == len(aggregation_tags):
 
-                new_val, new_err = f_group(*cur_branch[p])
-                cur_dp[p] = (new_val, new_err)
-                cur_dp["TOTAL_WEIGHT"] = sum(cur_branch[p][2])
+                new_val, new_err = f_group(*cur_branch["TOTAL_WEIGHT"])
+                cur_dp[res_label] = (new_val, new_err)
+                cur_dp["TOTAL_WEIGHT"] = sum(cur_branch["TOTAL_WEIGHT"][len(p)])
                 return [cur_dp]
             else:
                 res = []
-                for k in cur_branch.keys():
+                for k in cur_branch:
                     new_dp = cur_dp.copy()
                     new_dp[aggregation_tags[len(cur_dp)]] = k
                     res.extend(unwrapper(cur_branch[k], new_dp))
                 return res
         self.data = unwrapper(aggregation_tree)
-
-    def f_group_average(self, vals, errs, weights):
-        # If we passed a single datapoint, we reiterate it
-        if len(vals) == 1:
-            return (vals[0], errs[0])
-        # For simplicity, we now ignore errs, as we assume they are artifacts of the distribution from which vals are sampled.
-        avg_val = np.average(vals, weights = weights)
-        err = np.sqrt(np.average((np.asarray(vals)-avg_val)**2, weights = weights)) # manual calc to keep track of weights
-        return (avg_val, err)
+        self.free_params = new_free_params
 
     def average_on_param(self, p, redundant_p):
-        self.group_and_aggregate(p, redundant_p, self.f_group_average)
+        self.group_and_aggregate(p, redundant_p, Aggregator_View.f_group_average)
+
+    def trend(self, p_res, p_pop, pop_trans = None, optimal_trim = False, min_pop = 10):
+        if pop_trans is None:
+            # We use the default transformation
+            pop_trans = lambda x : 1.0 / np.sqrt(x)
+        if optimal_trim:
+            self.group_and_aggregate([p_res, p_pop], [], functools.partial(f_group_trend_optimal_trim, pop_trans = pop_trans, min_pop = min_pop))
+        else:
+            self.group_and_aggregate([p_res, p_pop], [], functools.partial(Aggregator_View.f_group_trend, pop_trans = pop_trans))
+
 
     def minimal_satisfying_datapoints_known_threshold(self, p, scoring_p, threshold):
 
