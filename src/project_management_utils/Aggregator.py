@@ -231,7 +231,7 @@ class Aggregator_View():
         res_ext_space = np.zeros(len(N) - i_cutoff - min_dtpts)
         res_ext_err_space = np.zeros(len(N) - i_cutoff - min_dtpts)
 
-        for trim_i in range(i_cutoff, len(N_cutoff_space) - min_dtpts):
+        for trim_i in range(i_cutoff, len(N) - min_dtpts):
             res = sp.stats.linregress(trans_N[trim_i:], res_v[trim_i:])
             res_ext_space[trim_i - i_cutoff] = res.intercept
             res_ext_err_space[trim_i - i_cutoff] = res.intercept_stderr
