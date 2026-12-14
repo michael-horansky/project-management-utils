@@ -226,7 +226,7 @@ class Aggregator_View():
         if i_cutoff == len(N):
             raise Exception(f"Population values never reached provided minimal population size {min_pop}")
 
-        min_dtpts = 2 # at least two datapoints on which we fit
+        min_dtpts = 5 # at least 5 datapoints on which we fit
 
         res_ext_space = np.zeros(len(N) - i_cutoff - min_dtpts)
         res_ext_err_space = np.zeros(len(N) - i_cutoff - min_dtpts)
@@ -235,8 +235,6 @@ class Aggregator_View():
             res = sp.stats.linregress(trans_N[trim_i:], res_v[trim_i:])
             res_ext_space[trim_i - i_cutoff] = res.intercept
             res_ext_err_space[trim_i - i_cutoff] = res.intercept_stderr
-
-        print(f"\n\n{res_ext_space}\n{res_ext_err_space}\n{N[i_cutoff:]}")
 
         final_guess_index = np.argmin(res_ext_err_space)
         final_guess = res_ext_space[final_guess_index]
