@@ -25,17 +25,30 @@ class Aggregator_View():
     # Unique hash for aggregation tree leaf values
     _TREE_LEAF = object()
 
-    def __init__(self, agg):
-        self.agg = agg
+    def __init__(self, init_obj):
+        if isinstance(init_obj, Aggregator):
+            # View from Aggregator
+            self.agg = init_obj
 
-        # We copy the data, reserving a TOTAL_WEIGHT parameter.
-        self.data = []
-        for dp in self.agg.data:
-            mirror_dp = dp.copy()
-            mirror_dp["TOTAL_WEIGHT"] = 1
-            self.data.append(mirror_dp)
+            # We copy the data, reserving a TOTAL_WEIGHT parameter.
+            self.data = []
+            for dp in self.agg.data:
+                mirror_dp = dp.copy()
+                mirror_dp["TOTAL_WEIGHT"] = 1
+                self.data.append(mirror_dp)
 
-        self.free_params = [p for p in self.agg.parameters.keys()]
+            self.free_params = [p for p in self.agg.parameters.keys()]
+        elif isinstance(init_obj, Aggregator_View):
+            # copy of view
+            self.agg = init_obj.agg
+            self.data = []
+            for dp in init_obj.data:
+                self.data.append(dp.copy())
+            self.free_params = init_obj.free_params.copy()
+
+    def copy(self):
+        # Returns an identical copy
+        return Aggregator_View(self)
 
     # --------------------------- Internal methods ----------------------------
 
