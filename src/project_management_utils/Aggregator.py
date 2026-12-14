@@ -380,7 +380,7 @@ class Aggregator_View():
             # We use the default transformation
             pop_trans = lambda x : 1.0 / np.sqrt(x)
         if optimal_trim:
-            self.group_and_aggregate([p_res, p_pop], [], functools.partial(f_group_trend_optimal_trim, pop_trans = pop_trans, min_pop = min_pop))
+            self.group_and_aggregate([p_res, p_pop], [], functools.partial(Aggregator_View.f_group_trend_optimal_trim, pop_trans = pop_trans, min_pop = min_pop))
         else:
             self.group_and_aggregate([p_res, p_pop], [], functools.partial(Aggregator_View.f_group_trend, pop_trans = pop_trans))
 
