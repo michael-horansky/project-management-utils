@@ -41,7 +41,9 @@ class Disk_Jockey():
     force_pickled_meta = ["csv"] # file types in this list require their metadata files to be pickled
     columnwise_data_objects = ["csv"]
 
-    empty_root_metadata = {'data_nodes' : {}, 'data_bulk_types' : {}, 'metadata_types' : {}}
+    @staticmethod
+    def empty_root_metadata():
+        return {'data_nodes' : {}, 'data_bulk_types' : {}, 'metadata_types' : {}}
 
     Disk_Jockey_Correspondent = Correspondent({"ID" : "DJ", "label" : "Disk Jockey", "color" : "yellow"}, verbosity_offset = 10)
 
@@ -375,7 +377,7 @@ class Disk_Jockey():
                 read_func = self.f_read_root_metadata_file,
                 update_func = self.f_update_root_metadata_file,
                 write_func = self.f_write_root_metadata_file,
-                default = Disk_Jockey.empty_root_metadata
+                default = Disk_Jockey.empty_root_metadata()
             )
 
         self.log.write("Updated root metadata.", 5)
@@ -552,11 +554,11 @@ class Disk_Jockey():
         root_metadata_path = self.root_metadata_directory()
 
         with Secretary.file_lock(root_metadata_path):
-            if os.root_metadata_path.exists(path):
-                with open(root_metadata_path, "rb") as metadatum_file:
-                    loaded_root_metadata = json.load(metadatum_file)
-            else:
-                loaded_root_metadata = Disk_Jockey.empty_root_metadata
+            loaded_root_metadata = Secretary.file_read_or_default(
+                    path = root_metadata_path,
+                    read_func = lambda x : json.load(x),
+                    default = Disk_Jockey.empty_root_metadata()
+                )
 
 
         self.log.write("Loaded root metadata.", 5)

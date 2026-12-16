@@ -67,7 +67,14 @@ def file_lock(path):
         finally:
             fcntl.flock(lock_file.fileno(), fcntl.LOCK_UN)
 
-def update_atomic(path, read_func, update_func, write_func, default=None):
+def file_read_or_default(path, read_func, default = None):
+    if os.path.exists(path):
+        with open(path, "rb") as f:
+            return read_func(f)
+    else:
+        return default
+
+def update_atomic(path, read_func, update_func, write_func, default = None):
     """
     Safely reads, modifies and writes a file.
 
@@ -78,11 +85,7 @@ def update_atomic(path, read_func, update_func, write_func, default=None):
 
     with file_lock(path):
 
-        if os.path.exists(path):
-            with open(path, "rb") as f:
-                data = read_func(f)
-        else:
-            data = default
+        data = file_read_or_default(path, read_func, default)
 
         updated_data = update_func(data)
 
