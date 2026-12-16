@@ -554,7 +554,7 @@ class Disk_Jockey():
         root_metadata_path = self.root_metadata_directory()
 
         with Secretary.file_lock(root_metadata_path):
-            loaded_root_metadata = Secretary.file_read_or_default(
+            raw_loaded_root_metadata = Secretary.file_read_or_default(
                     path = root_metadata_path,
                     read_func = lambda x : json.load(x),
                     default = Disk_Jockey.empty_root_metadata()
@@ -565,11 +565,12 @@ class Disk_Jockey():
         self.root_metadata_loaded = True
 
         # We never overwrite the local data_nodes structure on collision
-        for data_group in loaded_root_metadata['data_nodes']:
-            if data_group in self.data_nodes:
-                del loaded_root_metadata['data_nodes'][data_group]
-                del loaded_root_metadata['data_bulk_types'][data_group]
-                del loaded_root_metadata['metadata_types'][data_group]
+        loaded_root_metadata = Disk_Jockey.empty_root_metadata()
+        for data_group in raw_loaded_root_metadata['data_nodes']:
+            if data_group not in self.data_nodes:
+                loaded_root_metadata['data_nodes'][data_group] = raw_loaded_root_metadata['data_nodes'][data_group]
+                loaded_root_metadata['data_bulk_types'][data_group] = raw_loaded_root_metadata['data_bulk_types'][data_group]
+                loaded_root_metadata['metadata_types'][data_group] = raw_loaded_root_metadata['metadata_types'][data_group]
 
         # We add data nodes which are not committed yet but exist on disk
         self.create_data_nodes(loaded_root_metadata["data_bulk_types"], r_meta = False)
